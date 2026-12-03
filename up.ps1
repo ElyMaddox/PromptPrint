@@ -120,12 +120,15 @@ if ($NoSystemProxy) {
     $cur = Get-ItemProperty $k
     if ($cur.ProxyEnable -eq 1 -and $cur.ProxyServer -eq "127.0.0.1:$($Ports.Proxy)") {
         Ok "Already pointing at PromptPrint"
+        Write-Host "    If Claude replies don't show up, reload the Claude app (Ctrl+R) so it reconnects through the proxy." -ForegroundColor Yellow
     } else {
         $onArgs = @{}
         if ($Force) { $onArgs.Force = $true }
         & (Join-Path $Root "scripts\proxy-on.ps1") @onArgs
         if ((Get-ItemProperty $k).ProxyEnable -ne 1) { Fail "Couldn't turn on the Windows proxy (see above). Capture of browsers is off." }
-        Ok "Browsers and most apps now go through PromptPrint. Restart open browsers once."
+        Ok "Browsers and most apps now go through PromptPrint."
+        Write-Host "    Reload open AI apps once (Ctrl+R in the Claude desktop app, refresh ChatGPT/Claude tabs)." -ForegroundColor Yellow
+        Write-Host "    Connections they opened before this can stay open for minutes and bypass the proxy." -ForegroundColor Yellow
     }
 }
 

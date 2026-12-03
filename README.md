@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\down.ps1    # stop
 4. waits until both are listening, then points Windows at the proxy;
 5. opens the dashboard at http://127.0.0.1:8787.
 
-Restart open browsers once after the first start. Options: `-NoSystemProxy` (don't change Windows settings; only tools you point at the proxy are captured), `-NoBrowser`, and `-Force` (on PCs with a proxy auto-config script).
+After starting, reload open AI apps once: refresh ChatGPT and Claude tabs, and press Ctrl+R in the Claude desktop app. Connections they opened before the proxy was on can stay open for many minutes and bypass it. For Claude, that means replies aren't recorded. Options: `-NoSystemProxy` (don't change Windows settings; only tools you point at the proxy are captured), `-NoBrowser`, and `-Force` (on PCs with a proxy auto-config script).
 
 **`down.ps1`** restores your Windows proxy settings first, then stops the background processes. Your data stays in `data\promptprint.db`. Add `-RemoveCert` when you're finished with PromptPrint, to remove the certificate and delete its private key.
 

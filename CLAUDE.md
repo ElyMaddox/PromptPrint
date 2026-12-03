@@ -19,6 +19,9 @@ powershell -ExecutionPolicy Bypass -File .\down.ps1    # restore proxy settings,
   Useful flags: `-NoSystemProxy` (change nothing system-wide), `-NoBrowser`, `-Force`.
 - The first run shows a Windows security dialog to trust the "mitmproxy" certificate. **Only the
   user can click Yes.** Tell them it's coming and why, and never try to suppress or automate it.
+- After `up.ps1`, the user should reload open AI apps (Ctrl+R in the Claude desktop app). Long-lived
+  connections opened while the proxy was off bypass it. Symptom: Claude messages (`PerformAction`)
+  appear under Proxy activity but no `StreamTimeline` stream does, so no Claude replies are recorded.
 - Status: `data\proxy-status.json` (`core_loaded`, `last_error`), `data\proxy.log`, the dashboard,
   or `/api/status` and `/api/events` on port 8787.
 - `down.ps1 -RemoveCert` also removes the certificate and deletes its private key. Suggest it when

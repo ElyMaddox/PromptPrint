@@ -398,7 +398,7 @@ async function renderUnmatched() {
         requests.map(r => `<tr><td class="muted" style="white-space:nowrap">${fmtTime(new Date(r.ts))}</td><td>${esc(r.host)}</td><td style="font-family:Consolas,monospace;font-size:12px">${esc(r.path)}</td><td class="num">${r.status}</td><td class="num">${fmt(r.req_bytes)} B</td><td class="num">${fmt(r.resp_bytes)} B</td></tr>`).join("")
       : `<tr><td class="muted">Nothing unrecognized so far.</td></tr>`;
     const { events } = await fetch("/api/events").then(r => r.json());
-    const KIND = { request: "Request", stream_start: "Stream started", response: "Response", tls_fail: "Cert rejected", websocket: "WebSocket" };
+    const KIND = { request: "Request", stream_start: "Stream started", response: "Response", tls_fail: "Cert rejected", websocket: "WebSocket", timeline: "Claude stream", other_host: "Not decrypted" };
     $("#eventsTable").innerHTML = events.length
       ? `<tr><th>When</th><th>What</th><th>Host</th><th>Detail</th></tr>` +
         events.map(e => `<tr><td class="muted" style="white-space:nowrap">${fmtTime(new Date(e.ts))}</td><td style="white-space:nowrap">${KIND[e.kind] || e.kind}</td><td>${esc(e.host)}</td><td style="font-family:Consolas,monospace;font-size:12px">${esc(e.detail)}</td></tr>`).join("")

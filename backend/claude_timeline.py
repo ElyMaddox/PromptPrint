@@ -3,6 +3,8 @@
 The Claude apps (claude.ai and the desktop app) receive conversations over
     POST https://claude.ai/claudeai-rpc/anthropic.bard.api.v1alpha.ConversationService/StreamTimeline
 as Connect-RPC frames: 1 flag byte (bit 0 = gzip) + 4-byte length + a protobuf message.
+The desktop app gets the frames as raw bytes; browsers get them as Server-Sent Events,
+one base64-encoded frame per "data:" line. Both are handled.
 There is no published schema, so this decodes protobuf generically. Field numbers were
 worked out from captured traffic (December 2026) and may change:
 
@@ -17,6 +19,8 @@ worked out from captured traffic (December 2026) and may change:
 The app does not report token counts, so tokens are estimated from the visible text
 (see config.CLAUDE_* for the assumptions).
 """
+import base64
+import binascii
 import gzip
 import re
 import time
@@ -125,8 +129,11 @@ class TimelineReader:
     """Feed it raw (already HTTP-decoded) stream bytes; it calls on_reply(record) once per
     assistant reply that it watched finish."""
 
-    def __init__(self, on_reply):
+    def __init__(self, on_reply, on_note=None):
         self.on_reply = on_reply
+        self.on_note = on_note or (lambda text: None)   # content-free diagnostics
+        self.stats = {"frames": 0, "undecodable": 0, "gzip_errors": 0, "trailers": 0}
+        self._noted_first = False
         self.buf = bytearray()
         self.conversations = {}   # id -> {"model", "agent"}
         self.messages = {}        # id -> {"role", "conv", "parent", "done", "seen_open", "reported"}
@@ -135,6 +142,37 @@ class TimelineReader:
 
     # ---- framing ----
     def feed(self, data):
+        if not hasattr(self, "_sse"):
+            head = bytes(data[:16]).lstrip()
+            self._sse = head.startswith((b"data:", b"event:", b"id:", b":"))
+            self._sse_buf = bytearray()
+            if self._sse:
+                self.on_note("stream is Server-Sent Events with base64 frames (browser)")
+        if self._sse:
+            self._feed_sse(data)
+        else:
+            self._feed_frames(data)
+
+    def _feed_sse(self, data):
+        """Browser format: each SSE event's data is one base64-encoded Connect frame."""
+        self._sse_buf.extend(data)
+        while True:
+            m = re.search(rb"\r?\n\r?\n", self._sse_buf)
+            if not m:
+                break
+            block = bytes(self._sse_buf[:m.start()])
+            del self._sse_buf[:m.end()]
+            payload = b"".join(line[5:].strip() for line in block.splitlines() if line.startswith(b"data:"))
+            if not payload:
+                continue
+            try:
+                frame = base64.b64decode(payload + b"=" * (-len(payload) % 4), altchars=b"-_" if b"-" in payload or b"_" in payload else None)
+            except (binascii.Error, ValueError):
+                self.stats["undecodable"] += 1
+                continue
+            self._feed_frames(frame)
+
+    def _feed_frames(self, data):
         self.buf.extend(data)
         while len(self.buf) >= 5:
             flag = self.buf[0]
@@ -143,16 +181,29 @@ class TimelineReader:
                 break
             payload = bytes(self.buf[5:5 + n])
             del self.buf[:5 + n]
+            self.stats["frames"] += 1
             if flag & 0x02:      # end-of-stream trailer (JSON), nothing to read
+                self.stats["trailers"] += 1
                 continue
             if flag & 0x01:
                 try:
                     payload = gzip.decompress(payload)
                 except OSError:
+                    self.stats["gzip_errors"] += 1
                     continue
             msg = decode(payload)
             if msg:
                 self._apply(msg)
+            else:
+                self.stats["undecodable"] += 1
+            if not self._noted_first:
+                self._noted_first = True
+                self.on_note(f"first frame: flag={flag} len={n} decoded={'yes' if msg else 'no'}")
+        if len(self.buf) > 5 and self.stats["frames"] == 0 and len(self.buf) > 64:
+            # Data that doesn't start with a sane frame header: wrong framing or still compressed
+            if int.from_bytes(self.buf[1:5], "big") > 50_000_000 and not getattr(self, "_noted_bad", False):
+                self._noted_bad = True
+                self.on_note(f"stream doesn't look like Connect frames (first bytes {bytes(self.buf[:8]).hex()})")
 
     # ---- state ----
     def _apply(self, msg):
@@ -173,8 +224,11 @@ class TimelineReader:
                 m["conv"] = _text(d.get(2)) or m["conv"]
                 m["parent"] = _text(d.get(11)) or m["parent"]
                 done = d.get(6) == 1 and (d.get(7) == 1 or m["role"] == 1)
-                if not done:
+                if not done and not m["seen_open"]:
                     m["seen_open"] = True
+                    self.on_note(f"message {mid[:8]} role={m['role']} open (fields {sorted(d)})")
+                if done and not m["done"] and m["seen_open"]:
+                    self.on_note(f"message {mid[:8]} role={m['role']} finished (fields {sorted(d)})")
                 m["done"] = m["done"] or done
             elif kind == "group":
                 if d.get(2):

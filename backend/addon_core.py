@@ -160,17 +160,23 @@ class PromptPrint:
         ctype = flow.response.headers.get("content-type", "")
         if not any(k in ctype for k in ("event-stream", "ndjson", "connect+proto", "grpc")):
             return
+        enc = flow.response.headers.get("content-encoding", "") or "none"
         self._event("stream_start", flow.request.pretty_host,
-                    f"{flow.request.method} {flow.request.path.split('?')[0]} -> {flow.response.status_code} {ctype}")
+                    f"{flow.request.method} {flow.request.path.split('?')[0]} -> {flow.response.status_code} {ctype} "
+                    f"(encoding {enc}, http {flow.response.http_version})")
         buf = bytearray()
         flow.metadata["pp_buf"] = buf
         flow.metadata["pp_last"] = time.time()
         dec = _decompressor(flow.response.headers.get("content-encoding", ""))
+        if dec is None and enc not in ("none", "identity"):
+            self._event("stream_start", flow.request.pretty_host, f"cannot decode content-encoding {enc!r}")
         self.open_streams[flow.id] = flow
         # The Claude apps stream whole conversations here; replies are recorded as they finish.
         timeline = None
         if flow.request.path.split("?")[0].endswith("ConversationService/StreamTimeline"):
-            timeline = claude_timeline.TimelineReader(lambda rec: self._save_claude_reply(rec, flow))
+            host = flow.request.pretty_host
+            timeline = claude_timeline.TimelineReader(lambda rec: self._save_claude_reply(rec, flow),
+                                                      lambda note: self._event("timeline", host, note))
             flow.metadata["pp_timeline"] = True
 
         live_dump = None

@@ -214,8 +214,6 @@ class TimelineReader:
                 model = d.get(6)
                 if isinstance(model, list):
                     conv["model"] = _text(_fields(model).get(2)) or conv["model"]
-                if "cse_" in repr(item):   # agent workspace (Claude Code / cowork session)
-                    conv["agent"] = True
             elif kind == "message":
                 mid = _text(d.get(1))
                 m = self.messages.setdefault(mid, {"role": None, "conv": None, "parent": None,
@@ -275,7 +273,13 @@ class TimelineReader:
                 largest_result = max(largest_result, len(b["text"]))
             else:
                 reply_chars += len(b["text"])
-        agent = conv["agent"] or steps > 0
+        # Every conversation in the current Claude app has a workspace attached, so that isn't a
+        # sign of an agent session. A conversation counts as an agent once it uses tools.
+        if steps > 0:
+            conv["agent"] = True
+            if m["conv"] in self.conversations:
+                self.conversations[m["conv"]]["agent"] = True
+        agent = conv["agent"]
         return {
             "message_id": mid, "conv": m["conv"], "model": conv["model"], "agent": agent,
             "user_chars": len(user_text), "preview": user_text,

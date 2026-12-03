@@ -360,7 +360,7 @@ def test_claude_browser_stream_base64_sse():
     before = count()
     conv, user, reply = "conv-3", "u3", "a3"
     frames = [
-        _frame(2, {1: conv, 6: {2: "claude-sonnet-5-5"}}),
+        _frame(2, {1: conv, 6: {2: "claude-sonnet-5-5"}, 8: {1: "WorkspaceUpgradeState", 2: {3: "cse_0456"}}}),
         _frame(3, {1: user, 2: conv, 3: 1, 6: 1}), _frame(4, {1: "gu3", 2: user}),
         _frame(5, {1: "bu3", 2: "gu3", 9: "what's 2+2"}),
         _frame(3, {1: reply, 2: conv, 3: 2, 11: user}), _frame(4, {1: "ga3", 2: reply}),
@@ -380,7 +380,7 @@ def test_claude_agent_reply_counts_tool_steps():
     before = count()
     conv, user, reply = "conv-2", "u2", "a2"
     frames = [
-        _frame(2, {1: conv, 6: {2: "claude-opus-5-5"}, 8: {1: "WorkspaceUpgradeState", 2: {3: "cse_0123"}}}),
+        _frame(2, {1: conv, 6: {2: "claude-opus-5-5"}, 8: {1: "WorkspaceUpgradeState", 2: {3: "cse_0123"}}}),  # every chat has one
         _frame(3, {1: user, 2: conv, 3: 1, 6: 1}), _frame(4, {1: "gu", 2: user}),
         _frame(5, {1: "bu", 2: "gu", 9: "Run the tests"}),
         _frame(3, {1: reply, 2: conv, 3: 2, 11: user}), _frame(4, {1: "ga", 2: reply}),

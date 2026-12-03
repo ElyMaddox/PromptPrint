@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptPrint — AI Footprint Dashboard</title>
+<style>
+  :root{
+    --paper:#f6f3ec; --card:#fffdf8; --ink:#1f2a24; --muted:#6b736d; --line:#e3ddd0;
+    --forest:#24533f; --forest-2:#3f7a5f; --mint:#e4efe7;
+    --energy:#d98a1f; --energy-soft:#fbefd9;
+    --water:#2f7fb3; --water-soft:#e2eff7;
+    --carbon:#5d6670; --carbon-soft:#eceef0;
+    --bad:#b5452f; --good:#2f7a4f;
+    --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans: "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans)}
+  .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+  /* Sidebar */
+  aside{background:var(--forest);color:#e8f0ea;padding:22px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:21px;letter-spacing:.2px}
+  .brand svg{flex:none}
+  .brand small{display:block;font:11px var(--sans);opacity:.7;letter-spacing:.4px;text-transform:uppercase}
+  nav{display:flex;flex-direction:column;gap:3px}
+  nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;display:flex;gap:10px;align-items:center;color:#d5e3d9;font-size:14px}
+  nav button:hover{background:rgba(255,255,255,.07)}
+  nav button.active{background:#fffdf8;color:var(--forest);font-weight:600}
+  .side-card{margin-top:auto;background:rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:12.5px;line-height:1.45}
+  .side-card b{display:block;font-size:13px;margin-bottom:3px}
+  .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.85}
+  .live i{width:8px;height:8px;border-radius:50%;background:#7fe0a4;box-shadow:0 0 0 3px rgba(127,224,164,.25)}
+  .live.off i{background:#c9c2b2;box-shadow:none}
+  /* Main */
+  main{padding:24px 32px 48px;max-width:1280px}
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+  h1{font-family:var(--serif);font-weight:normal;font-size:30px;margin:0}
+  .sub{color:var(--muted);margin-top:2px}
+  .controls{display:flex;gap:10px;align-items:center}
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:7px;font-size:13px;color:var(--muted)}
+  .seg button.on{background:var(--mint);color:var(--forest);font-weight:600}
+  .me{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:4px 12px 4px 4px;font-size:13px}
+  .avatar{width:28px;height:28px;border-radius:50%;background:var(--forest-2);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+  .grid{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:2fr 1fr}
+  .g2{grid-template-columns:1fr 1fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h3{margin:0 0 2px;font-size:15px}
+  .card .hint{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+  .kpi{position:relative;overflow:hidden}
+  .kpi .label{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);display:flex;align-items:center;gap:7px}
+  .kpi .dot{width:9px;height:9px;border-radius:3px}
+  .kpi .val{font-family:var(--serif);font-size:32px;margin:6px 0 2px}
+  .kpi .val span{font:15px var(--sans);color:var(--muted);margin-left:4px}
+  .delta{font-size:12.5px;font-weight:600}
+  .delta.down{color:var(--good)} .delta.up{color:var(--bad)}
+  .kpi .per{font-size:12px;color:var(--muted);margin-top:6px}
+  .equiv{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:16px}
+  .equiv div{padding:12px 16px;border-left:1px solid var(--line)}
+  .equiv div:first-child{border-left:0}
+  .equiv .n{font-family:var(--serif);font-size:24px}
+  .equiv .t{color:var(--muted);font-size:12.5px}
+  .banner{display:flex;gap:14px;align-items:flex-start;background:var(--energy-soft);border:1px solid #f0d9ad;border-radius:14px;padding:14px 18px;margin:16px 0}
+  .banner .ic{font-size:20px;line-height:1}
+  .banner b{display:block;margin-bottom:2px}
+  .banner button{margin-left:auto;align-self:center}
+  .btn{all:unset;cursor:pointer;background:var(--forest);color:#fff;padding:7px 13px;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap}
+  .btn.ghost{background:transparent;color:var(--forest);border:1px solid var(--forest)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;padding:8px 8px;border-bottom:1px solid var(--line)}
+  td{padding:9px 8px;border-bottom:1px solid #efeadf;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600}
+  .applabel{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;white-space:nowrap}
+  .t-ide{background:var(--mint);color:var(--forest)}
+  .t-chat{background:var(--water-soft);color:var(--water)}
+  .t-agent{background:var(--energy-soft);color:#a3620c}
+  .minibar{height:6px;border-radius:3px;background:var(--energy);opacity:.85}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .bars-h .row{display:grid;grid-template-columns:120px 1fr 70px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+  .bars-h .track{background:#f0ebe0;border-radius:5px;height:12px;overflow:hidden;display:flex}
+  .bars-h .fill{height:100%}
+  .bars-h .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .goal .track{height:14px;background:#f0ebe0;border-radius:7px;position:relative;overflow:hidden;margin:12px 0 6px}
+  .goal .fill{height:100%;background:linear-gradient(90deg,var(--forest-2),var(--energy));border-radius:7px}
+  .goal .pace{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+  .row-flex{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+  .page{display:none} .page.show{display:block}
+  .filters{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+  select,input[type=search]{font:13px var(--sans);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  input[type=search]{min-width:240px}
+  .me-row td{background:#f2f8f3;font-weight:600}
+  .pill-toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer}
+  .switch{width:34px;height:19px;border-radius:12px;background:#cfd6d0;position:relative;transition:.2s}
+  .switch::after{content:"";position:absolute;width:15px;height:15px;top:2px;left:2px;background:#fff;border-radius:50%;transition:.2s}
+  .switch.on{background:var(--forest-2)} .switch.on::after{left:17px}
+  .compare-card{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+  .compare-card.best{border-color:var(--forest-2);box-shadow:0 0 0 2px var(--mint)}
+  .compare-card h4{margin:0 0 4px;font-size:14px}
+  .compare-card .big{font-family:var(--serif);font-size:28px;margin:8px 0 0}
+  .compare-card ul{padding-left:18px;margin:8px 0 0;color:var(--muted);font-size:12.5px}
+  .badge{font-size:11px;background:var(--mint);color:var(--forest);padding:2px 8px;border-radius:10px;font-weight:700;margin-left:6px}
+  .checklist label{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #efeadf;font-size:13.5px;cursor:pointer}
+  .checklist label:last-child{border-bottom:0}
+  .muted{color:var(--muted)}
+  .foot{margin-top:28px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+  .drawer-bg{position:fixed;inset:0;background:rgba(20,30,25,.35);display:none}
+  .drawer{position:fixed;top:0;right:0;width:420px;max-width:100%;height:100vh;background:var(--card);border-left:1px solid var(--line);padding:22px;transform:translateX(100%);transition:.25s;overflow:auto}
+  .drawer.open{transform:none} .drawer-bg.open{display:block}
+  .drawer h2{font-family:var(--serif);font-weight:normal;margin:4px 0 10px;font-size:22px}
+  .drawer .prompt{background:#f4f0e6;border-radius:10px;padding:12px;font-family:Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kv > div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .kv .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .kv .v{font-family:var(--serif);font-size:20px}
+  tr.click{cursor:pointer} tr.click:hover td{background:#faf6ec}
+  svg text{font-family:var(--sans)}
+  @media (max-width:1000px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}.app{grid-template-columns:1fr}aside{position:static;height:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="#fffdf8"/><path d="M17 6c-5 5-8 9-8 13a8 8 0 0 0 16 0c0-4-3-8-8-13z" fill="#3f7a5f"/><path d="M18.5 12l-4 7h3l-1.5 6 4.5-8h-3l1-5z" fill="#f2b54a"/></svg>
+      <div>PromptPrint<small>AI footprint tracker</small></div>
+    </div>
+    <nav id="nav">
+      <button data-page="overview" class="active">◐&nbsp; My footprint</button>
+      <button data-page="prompts">☰&nbsp; Prompt log</button>
+      <button data-page="team">◎&nbsp; Team</button>
+      <button data-page="compare">⇄&nbsp; Compare methods</button>
+      <button data-page="method">ⓘ&nbsp; How we estimate</button>
+    </nav>
+    <div class="side-card">
+      <span class="live" id="liveDot"><i></i><span id="liveTitle">Demo data</span></span>
+      <p style="margin:8px 0 0" id="liveText">Loading…</p>
+    </div>
+    <div class="side-card" style="margin-top:0">
+      <b>Software Platform Team</b>
+      20 members · Columbus, OH<br>Data-center region: US-East
+    </div>
+  </aside>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section class="page show" id="page-overview">
+      <header class="top">
+        <div>
+          <h1 id="greeting">Your AI footprint</h1>
+          <div class="sub" id="rangeLabel"></div>
+        </div>
+        <div class="controls">
+          <div class="seg" id="rangeSeg">
+            <button data-r="7">7 days</button><button data-r="30" class="on">30 days</button><button data-r="90">Quarter</button>
+          </div>
+          <div class="me"><div class="avatar">Me</div>You · Developer</div>
+        </div>
+      </header>
+
+      <div class="grid g4" id="kpis"></div>
+
+      <div class="card" style="margin-top:16px;padding:16px 4px 6px">
+        <div style="padding:0 16px"><h3>In everyday terms</h3><div class="hint" style="margin:0">What your AI use over this period adds up to</div></div>
+        <div class="equiv" id="equiv"></div>
+      </div>
+
+      <div class="banner">
+        <div class="ic">⚡</div>
+        <div id="nudge"></div>
+        <button class="btn" onclick="go('compare')">See cheaper ways</button>
+      </div>
+
+      <div class="grid g3">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+            <div><h3>Daily energy use</h3><div class="hint">Watt-hours per day, by tool</div></div>
+            <div class="legend"><span><i style="background:var(--forest-2)"></i>IDE assistant</span><span><i style="background:var(--water)"></i>Chat</span><span><i style="background:var(--energy)"></i>API / agent</span></div>
+          </div>
+          <div id="dailyChart"></div>
+        </div>
+        <div class="grid" style="gap:16px">
+          <div class="card goal">
+            <h3>Monthly energy goal</h3>
+            <div class="hint" style="margin:0"><span id="goalHint"></span></div>
+            <div class="track"><div class="fill" id="goalFill"></div><div class="pace" id="goalPace" title="Expected pace"></div></div>
+            <div class="row-flex"><span id="goalUsed"></span><span id="goalStatus"></span></div>
+          </div>
+          <div class="card">
+            <h3>Where the energy goes</h3>
+            <div class="hint">Share of prompts vs. share of energy</div>
+            <div class="bars-h" id="toolSplit"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>By app</h3>
+        <div class="hint">Which programs used the energy in this period. A run is one Claude Code session or chat conversation; each run can make many requests.</div>
+        <table id="appTable"></table>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><h3>Recent prompts</h3><div class="hint">Click any row to see its cost</div></div>
+          <button class="btn ghost" onclick="go('prompts')">Full log →</button>
+        </div>
+        <table id="recentTable"></table>
+      </div>
+    </section>
+
+    <!-- PROMPT LOG -->
+    <section class="page" id="page-prompts">
+      <header class="top">
+        <div><h1>Prompt log</h1><div class="sub">Every request you sent, with what it cost to answer</div></div>
+      </header>
+      <div class="card">
+        <div class="filters">
+          <input type="search" id="q" placeholder="Search prompts…">
+          <select id="fTool"><option value="">All tools</option><option>IDE assistant</option><option>Chat</option><option>API / agent</option></select>
+          <select id="fApp"><option value="">All apps</option></select>
+          <select id="fModel"><option value="">All model sizes</option><option>Small</option><option>Medium</option><option>Large</option></select>
+          <span class="muted" id="logCount" style="margin-left:auto"></span>
+        </div>
+        <table id="logTable"></table>
+      </div>
+    </section>
+
+    <!-- TEAM -->
+    <section class="page" id="page-team">
+      <header class="top">
+        <div><h1>Team footprint</h1><div class="sub">Software Platform Team · 20 members · last 30 days</div></div>
+        <div class="controls">
+          <span class="pill-toggle" id="anonToggle"><span class="switch on" id="anonSwitch"></span>Anonymize teammates</span>
+        </div>
+      </header>
+      <div class="grid g4" id="teamKpis"></div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Team energy, week by week</h3>
+          <div class="hint">Energy per week · last 12 weeks</div>
+          <div id="weeklyChart"></div>
+        </div>
+        <div class="card">
+          <h3>By role</h3>
+          <div class="hint">Average energy per person this month</div>
+          <div class="bars-h" id="roleBars"></div>
+          <p class="muted" style="font-size:12.5px;margin:14px 0 0">Developers use the coding agent most, which explains most of the gap. Analysts mostly use short chat prompts.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Efficiency by person</h3>
+        <div class="hint">Sorted by energy per prompt (lower is better). Totals depend on workload, so efficiency matters more than volume.</div>
+        <table id="teamTable"></table>
+      </div>
+    </section>
+
+    <!-- COMPARE -->
+    <section class="page" id="page-compare">
+      <header class="top">
+        <div><h1>Compare methods</h1><div class="sub">Same task, different ways of using AI, very different costs</div></div>
+        <div class="controls">
+          <select id="taskPick">
+            <option value="0">Write unit tests for a CSV parser</option>
+            <option value="1">Explain a stack trace</option>
+            <option value="2">Refactor a 400-line service class</option>
+          </select>
+        </div>
+      </header>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr)" id="compareCards"></div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>What drives the cost</h3>
+          <div class="hint">Estimated energy per request as each factor grows</div>
+          <div class="bars-h" id="drivers"></div>
+        </div>
+        <div class="card checklist">
+          <h3>Before you prompt</h3>
+          <div class="hint">A quick check for whether a task needs AI</div>
+          <label><input type="checkbox"> Could I do this in under 2 minutes by hand?</label>
+          <label><input type="checkbox"> Can I attach one file instead of the whole repo?</label>
+          <label><input type="checkbox"> Would a smaller model do the job?</label>
+          <label><input type="checkbox"> Can I batch these questions into one prompt?</label>
+          <label><input type="checkbox"> Does the agent need to run unsupervised, or can I guide it step by step?</label>
+        </div>
+      </div>
+    </section>
+
+    <!-- METHOD -->
+    <section class="page" id="page-method">
+      <header class="top"><div><h1>How we estimate</h1><div class="sub">These are estimates, not meter readings. Token counts are exact where the provider reports them.</div></div></header>
+      <!-- Derivations of every factor: backend/config.py -->
+      <div class="grid g2">
+        <div class="card">
+          <h3>From tokens to watt-hours</h3>
+          <p>Energy is counted per token, separately for the prompt (input) and the answer (output). It includes the whole data center: servers, cooling, power delivery and spare capacity, for models served the way providers actually run them, with many requests batched together.</p>
+          <table>
+            <tr><th>Model size</th><th class="num">Wh / 1k input</th><th class="num">Wh / 1k output</th><th>Typical chat reply*</th></tr>
+            <tr><td>Small (a few billion active parameters)</td><td class="num" id="rS0"></td><td class="num" id="rS1"></td><td class="muted" style="font-size:12px">~0.02 Wh</td></tr>
+            <tr><td>Medium (~70B)</td><td class="num" id="rM0"></td><td class="num" id="rM1"></td><td class="muted" style="font-size:12px">~0.08 Wh</td></tr>
+            <tr><td>Large (frontier, 200B+)</td><td class="num" id="rL0"></td><td class="num" id="rL1"></td><td class="muted" style="font-size:12px">~0.3 Wh</td></tr>
+          </table>
+          <p class="muted" style="font-size:12px">*500 input and 300 output tokens. The Large figure matches what major AI providers have published for a typical prompt (about 0.24–0.34 Wh).</p>
+          <p style="font-size:13px"><b>Output costs far more than input.</b> An output token costs about <span id="ratio">181</span>× an input token, because the prompt is processed in parallel while the answer is written one token at a time (ratio from Luccioni et al., 2024).</p>
+          <p style="font-size:13px"><b>Long conversations cost more per word.</b> Every new output token re-reads the whole conversation, so output tokens cost <span id="ctx32">1.5</span>× as much with a 32,000-token context and <span id="ctx128">2.9</span>× with 128,000. A long prompt that isn't cached adds extra work that grows with the square of its length. Coding agents like Claude Code reuse a cached prompt for most of each request, which avoids most of that.</p>
+          <p style="font-size:13px"><b>Reasoning models</b> write long hidden "thinking" before answering. Those are output tokens too, so they're counted.</p>
+        </div>
+        <div class="card">
+          <h3>Water and carbon</h3>
+          <p><b>Water:</b> 0.550 L on site per kWh of server energy, plus 3.142 L off site (at power plants) per kWh of electricity, at a PUE of <span id="pue">1.17</span>. These are U.S. averages from Li et al. (2025), Table 1. Together that's <b><span id="waterF">3.61</span> mL per Wh</b>.</p>
+          <p><b>Carbon:</b> <b>367 g CO₂ per kWh</b>, the 2023 U.S. average for electricity generation. Providers that buy clean energy can be lower.</p>
+          <p><b>Goal:</b> last month's energy minus <b>7.4%</b>, the average electricity saving people made when given information about their use, across 156 field trials (Delmas, Fischlein &amp; Asensio, 2013).</p>
+          <p class="muted" style="font-size:12.5px"><b>How certain is this?</b> Providers don't publish energy per request for specific models, so each figure could be off by roughly 2× either way. Comparisons between your own prompts and apps are more reliable than the totals.</p>
+          <p class="muted" style="font-size:12.5px"><b>Judgment calls:</b> which size class each commercial model belongs to; web-chat tokens estimated from text length (characters ÷ 4, plus an 800-token hidden system prompt); cached prompt tokens counted at 10% of a fresh token; and the everyday comparisons (phone charge 15 Wh, LED bulb 10 W, car 400 g CO₂ per mile, 500 mL bottle).</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>References</h3>
+        <p style="font-size:13px;padding-left:2em;text-indent:-2em;margin:6px 0">Delmas, M. A., Fischlein, M., &amp; Asensio, O. I. (2013). Information strategies and energy conservation behavior: A meta-analysis of experimental studies from 1975 to 2012. <i>Energy Policy, 61</i>, 729–739. https://doi.org/10.1016/j.enpol.2013.05.109</p>
+        <p style="font-size:13px;padding-left:2em;text-indent:-2em;margin:6px 0">Li, P., Yang, J., Islam, M. A., &amp; Ren, S. (2025). Making AI less "thirsty": Uncovering and addressing the secret water footprint of AI models. <i>Communications of the ACM, 68</i>(7), 54–61. https://doi.org/10.1145/3724499</p>
+        <p style="font-size:13px;padding-left:2em;text-indent:-2em;margin:6px 0">Luccioni, S., Jernite, Y., &amp; Strubell, E. (2024). Power hungry processing: Watts driving the cost of AI deployment? In <i>Proceedings of the 2024 ACM Conference on Fairness, Accountability, and Transparency</i> (pp. 85–99). Association for Computing Machinery. https://doi.org/10.1145/3630106.3658542</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Capture log</h3>
+        <div class="hint">Requests to AI sites that looked like prompts but weren't recognized. If something you sent is missing from the prompt log, it should show up here.</div>
+        <table id="unmatchedTable"><tr><td class="muted">Only available when the local server is running.</td></tr></table>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Proxy activity</h3>
+        <div class="hint">The last 50 things the proxy noticed on AI sites: requests, streamed answers starting, responses and whether they were recognized, and certificate rejections.</div>
+        <table id="eventsTable"><tr><td class="muted">Only available when the local server is running.</td></tr></table>
+      </div>
+    </section>
+
+    <div class="foot" id="foot">PromptPrint prototype · everything is stored locally on this computer · teammates are demo data</div>
+  </main>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<div class="drawer" id="drawer"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
